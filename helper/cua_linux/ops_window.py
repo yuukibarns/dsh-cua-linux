@@ -164,7 +164,11 @@ def _get_state(service, params):
         pid = None
     if not pid and app_windows:
         pid = app_windows[0].pid
-    app = service.accessibility.app_for(pid, selected.entry.name)
+    app = (
+        None
+        if selected.entry.key.startswith("x11:")
+        else service.accessibility.app_for(pid, selected.entry.name)
+    )
     max_elements = max(1, min(10000, int(params.get("maxElements") or 2000)))
     max_depth = max(1, min(100, int(params.get("maxDepth") or 25)))
     tree = service.accessibility.snapshot(

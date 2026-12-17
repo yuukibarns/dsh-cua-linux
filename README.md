@@ -17,7 +17,7 @@ To uninstall, run `dsh plugin --profile web remove @yuukibarns/dsh-cua-linux` an
 
 ## System dependencies and optional source tests
 
-Requires dsh 0.3.0-rc.2 on PATH (npm layout), Node 24, Python, python-gobject, at-spi2-core, GTK4 and a GNOME Wayland session. For the GNOME portal path, install libportal, xdg-desktop-portal-gnome, gst-plugin-pipewire and gst-plugins-base-libs with GObject introspection data. Optional X11 capture requires xdotool and imagemagick. To run the development checks from a source checkout, use
+Requires dsh 0.3.0-rc.2 on PATH (npm layout), Node 24, Python, python-gobject, at-spi2-core, GTK4 and a GNOME Wayland session. For the GNOME portal path, install libportal, xdg-desktop-portal-gnome, gst-plugin-pipewire and gst-plugins-base-libs with GObject introspection data. On Arch, install `xorg-xprop` and `xdotool` for XWayland discovery, plus `imagemagick` for optional direct X11 capture. To run the development checks from a source checkout, use
 
 ```sh
 python doctor.py
@@ -44,6 +44,12 @@ The GNOME backend enumerates accessible windows through AT-SPI and supports elem
 
 A coordinate click uses AT-SPI hit testing by default and requires a unique supported control. Element IDs are local to the latest snapshot. Read the tree again after a UI change. Launch of registered desktop apps, scrolling, focus and plain-text insertion depend on app support.
 
+## XWayland discovery
+
+With `DISPLAY`, `xprop` and `xdotool`, the provider also lists managed X11/XWayland windows with a PID and WM_CLASS, including fullscreen games with no accessibility tree. Try `cua.findApps("Silksong")`, select the exact returned ID and use `getWindows()`. For these windows the ID changes on relaunch. Prefer one-time approval because X11 clients can supply their own metadata. The reported PID can be local to a container. No Steam process lookup is needed.
+
+Discovery alone captures no pixels. Screenshots still require a window grant by default. A window without accessible controls needs visual interaction and explicit system input permission. Some games may ignore synthesized events. PID-restricted test sessions skip the extra X11 scan.
+
 ## Capture tests
 
 - Run `python test.py --portal` and choose **DSH local test** with the three buttons in GNOME's window picker. Two screenshot requests reuse the PipeWire session. The helper reads the latest available sample and crops to the visible rectangle. No video is sent continuously to a model. GNOME must supply a single window. Size checks reject obvious mismatches but cannot authenticate a same-sized window. Stop sharing from GNOME or exit the session when done.
@@ -56,7 +62,7 @@ DSH 0.3.0-rc.2's permission UI accepts only macOS and Windows status records. Th
 
 The [official macOS](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/computer-use/cua-macos) and [Windows](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/computer-use/cua-windows) providers are the integration references. The wrapper uses installed DSH modules. See `index.mjs` for registration, `lib/channel.mjs` for transport and `helper/cua_linux/` for Linux operations. DSH internals may change across versions.
 
-Version 0.1.1 implements the same 25 method names as the Windows and macOS provider manifests checked against DSH 0.3.0-rc.2. Linux has different permission and input behavior. The following checks describe the tested scope on GNOME 51.
+Version 0.1.2 implements the same 25 method names as the Windows and macOS provider manifests checked against DSH 0.3.0-rc.2. Linux has different permission and input behavior. The following checks describe the tested scope on GNOME 51.
 
 | Path | Evidence and limits |
 | --- | --- |
@@ -64,7 +70,7 @@ Version 0.1.1 implements the same 25 method names as the Windows and macOS provi
 | Screenshot coordinates | XWayland returned two captures and the pixel click changed the expected button. GNOME Remote Desktop returned a validated PipeWire window capture. A separate ScreenCast test had a window mismatch. |
 | Direct GNOME Remote Desktop input | The GTK fixture confirmed pointer location, click and focus, and the letter a on a 2× window. This exercises the native helper independently of DSH Web. |
 | Held inputs | Automated tests with a simulated portal cover paired key and mouse events, target matching, preserving existing presses and cleanup. Live multi-step gestures remain unverified. |
-| Remaining gaps | Discovery requires an AT-SPI window. There is no general background input route, HTML paste or incremental UI diff. Application launch, scrolling, live dragging and autonomous DSH Web operation need broader testing. |
+| Remaining gaps | Native Wayland discovery still requires an AT-SPI window. There is no general background input route, HTML paste or incremental UI diff. Application launch, scrolling, live dragging and autonomous DSH Web operation need broader testing. |
 
 With explicit system input approval, use `win.mouseMove(point, {useSystemInput:true})` before `win.toggleMouse("left","down",{useSystemInput:true})`. Pair every down with an up on the same window. Use the same pattern with `win.sendKeyEvent("shift","down",{useSystemInput:true})`. Use a JavaScript `finally` block to release inputs. A successful program can leave inputs held across calls. The helper supports DSH cleanup, including failure and cancellation, and releases inputs when input is disabled. Prefer complete clicks and keystrokes where possible.
 

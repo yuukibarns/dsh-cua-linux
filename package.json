@@ -1,11 +1,11 @@
 {
   "name": "@yuukibarns/dsh-cua-linux",
   "scripts": {
-    "test": "python -B test_guards.py",
+    "test": "python -B -m unittest test_guards test_xwayland",
     "doctor": "python doctor.py"
   },
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "license": "MIT",
   "main": "index.mjs",
@@ -27,6 +27,7 @@
     "LICENSE",
     "README.md",
     "test_guards.py",
+    "test_xwayland.py",
     "test_wayland.py",
     "doctor.py",
     "run",

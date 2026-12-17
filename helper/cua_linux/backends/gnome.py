@@ -1,4 +1,4 @@
-"""Enumerate GNOME Wayland windows using the accessibility registry."""
+"""Enumerate GNOME Wayland windows using AT-SPI and XWayland client metadata."""
 
 import os
 
@@ -6,6 +6,7 @@ from ..accessibility import Accessibility, Atspi
 from ..errors import NativeFailure
 from ..windows import Window
 from .base import Backend
+from .xwayland import extra_windows, read_window
 
 
 class GnomeBackend(Backend):
@@ -30,6 +31,8 @@ class GnomeBackend(Backend):
                 if pid <= 0 or (self.pid and pid != self.pid):
                     continue
                 name = app.get_name() or str(pid)
+                if name == "mutter-x11-frames":
+                    continue
                 for i in range(min(app.get_child_count(), 128)):
                     node = app.get_child_at_index(i)
                     if not node or node.get_role() not in (
@@ -58,7 +61,11 @@ class GnomeBackend(Backend):
             except Exception:
                 if self.pid and pid == self.pid:
                     raise
-        return result
+        # A PID-only test restriction must not pick an unrelated X client
+        # reporting the same numeric PID from another namespace.
+        if self.pid:
+            return result
+        return result + extra_windows(result)
 
     def permissions(self):
         if self.portal:
@@ -71,6 +78,11 @@ class GnomeBackend(Backend):
         )
 
     def root(self, window):
+        if window.xwayland:
+            raise NativeFailure(
+                "NO_ACCESSIBILITY",
+                "This XWayland window requires screenshot-based interaction",
+            )
         node = self.ax.window_root(self.ax.app_for(window.pid), window)
         if node is None:
             raise NativeFailure("STALE_SNAPSHOT", "The window is gone")
@@ -103,9 +115,17 @@ class GnomeBackend(Backend):
         before = (p.target, p.control, getattr(p, "extent", None))
         p.connect(win, control, self.cancelled)
         p.extent = (win.width, win.height)
-        node = self.root(win)
+        node = None if win.xwayland else self.root(win)
 
         def focused():
+            if win.xwayland:
+                current = read_window(win.id.split(":")[1], win.pid)
+                return bool(
+                    current
+                    and current.focused
+                    and current.app_id == win.app_id
+                    and (current.width, current.height) == p.extent
+                )
             size = node.get_size()
             return (size.x, size.y) == p.extent and node.get_state_set().contains(
                 Atspi.StateType.ACTIVE
@@ -147,6 +167,8 @@ class GnomeBackend(Backend):
             and run("xdotool", "getwindowname", i).decode(errors="replace").rstrip()
             == window.title
         ]
+        if window.xwayland:
+            matches = [i for i in matches if int(i) == int(window.id.split(":")[1], 16)]
         if len(matches) != 1:
             raise NativeFailure(
                 "WINDOW_MISMATCH",

@@ -37,4 +37,7 @@ for iface, prop in [
         print(iface, prop, result.unpack()[0])
     except Exception as e:
         print(iface, str(e))
-print("Optional X11 utilities", [n for n in ["xdotool", "import"] if shutil.which(n)])
+print(
+    "Optional X11 utilities",
+    [n for n in ["xprop", "xdotool", "import"] if shutil.which(n)],
+)

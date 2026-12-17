@@ -150,6 +150,15 @@ def handle(service, method, params):
         if params["direction"] != "down":
             raise NativeFailure("INVALID_ARGUMENT", "Expected down or up")
     target = window(service, params, selected)
+    if (
+        target.xwayland
+        and method in {"typeText", "paste", "scroll", "click"}
+        and not params.get("useSystemInput")
+    ):
+        raise NativeFailure(
+            "NO_ACCESSIBILITY",
+            "Use a screenshot and explicit system input for this XWayland window",
+        )
     if method in {"typeText", "paste"}:
         return edit(service, target, params)
     if method == "click" and not params.get("useSystemInput"):

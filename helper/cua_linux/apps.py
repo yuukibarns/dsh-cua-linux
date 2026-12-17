@@ -150,6 +150,16 @@ class Catalog:
 
     def entry_for_window(self, window) -> AppEntry:
         self._load()
+        # X11 client PIDs can be namespace-local. Never infer executable
+        # identity or reuse an accessibility grant from client properties.
+        if window.xwayland:
+            return AppEntry(
+                key=f"{window.id}:{window.app_id}",
+                name=window.app_id,
+                desktop_id=None,
+                executable=None,
+                icon=None,
+            )
         app_id = (window.app_id or "").casefold()
         info = self._by_id.get(app_id) or self._by_class.get(app_id)
         executable = self._pid_executable(window.pid)
@@ -228,7 +238,9 @@ class Catalog:
 
         for key, group in groups.items():
             entry = group["entry"]
-            if not matches(entry):
+            if not matches(entry) and not any(
+                w.xwayland and needle in w.title.casefold() for w in group["windows"]
+            ):
                 continue
             row = self._row(entry, True, group["pids"])
             row["displayName"] = entry.name
@@ -266,10 +278,20 @@ class Catalog:
             if group_windows:
                 entry = self.entry_for_window(group_windows[0])
                 return AppSelection(entry=entry, pids={pid}, running=True)
-        for group in self.groups(windows).values():
-            entry = group["entry"]
-            if text.casefold() in {entry.key.casefold(), entry.name.casefold()}:
-                return AppSelection(entry=entry, pids=set(group["pids"]), running=True)
+        groups = self.groups(windows)
+        matches = [
+            group
+            for group in groups.values()
+            if text.casefold()
+            in {group["entry"].key.casefold(), group["entry"].name.casefold()}
+        ]
+        if len(matches) > 1:
+            raise NativeFailure("AMBIGUOUS_APP", "Use the exact app ID from listApps")
+        if matches:
+            group = matches[0]
+            return AppSelection(
+                entry=group["entry"], pids=set(group["pids"]), running=True
+            )
         info = self._by_id.get(text.casefold().removesuffix(".desktop"))
         if info is None:
             info = self._by_id.get(text.casefold())
