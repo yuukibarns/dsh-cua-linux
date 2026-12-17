@@ -7,7 +7,28 @@ from .accessibility import Atspi
 from .errors import NativeFailure
 from .ops_common import point, selection, window
 
-METHODS = {"click", "drag", "mouseMove", "pressKey", "typeText", "paste", "scroll"}
+METHODS = {
+    "sendKeyEvent",
+    "toggleMouse",
+    "click",
+    "drag",
+    "mouseMove",
+    "pressKey",
+    "typeText",
+    "paste",
+    "scroll",
+}
+
+
+def focus_text(node):
+    if node.get_state_set().contains(Atspi.StateType.FOCUSED):
+        return {"dispatched": True}
+    try:
+        return {"dispatched": bool(node.grab_focus())}
+    except Exception as exc:
+        raise NativeFailure(
+            "FOCUS_REQUIRED", "Focus the editable control first"
+        ) from exc
 
 
 def semantic_click(service, params, selected, target):
@@ -28,6 +49,8 @@ def semantic_click(service, params, selected, target):
             raise NativeFailure("STALE_SNAPSHOT", "Element belongs to another window")
         if element.node.get_process_id() != target.pid:
             raise NativeFailure("STALE_SNAPSHOT", "Element belongs to another process")
+        if element.role in {"AXTextArea", "AXTextField"}:
+            return focus_text(element.node)
         return {"dispatched": service.accessibility.invoke(element)}
     _, x, y, _ = point(service, params, selected)
     tree = service.accessibility.snapshot(
@@ -65,7 +88,7 @@ def semantic_click(service, params, selected, target):
         )
     e = candidates[0]
     if e.role in {"AXTextField", "AXTextArea"}:
-        return {"dispatched": bool(e.node.grab_focus())}
+        return focus_text(e.node)
     return {"dispatched": service.accessibility.invoke(e)}
 
 
@@ -105,6 +128,27 @@ def edit(service, target, params):
 
 def handle(service, method, params):
     selected = selection(service, params)
+    primitive = method in {"sendKeyEvent", "toggleMouse"}
+    if primitive:
+        key = method == "sendKeyEvent"
+        record = {
+            "appHandle": params["appHandle"],
+            "windowId": params["windowId"],
+            "mode": "system",
+            **(
+                {"kind": "key", "key": params["key"]}
+                if key
+                else {"kind": "mouse", "button": params["mouseButton"]}
+            ),
+        }
+        if params["direction"] == "up":
+            # Release via the saved session even if focus has since moved.
+            if record not in service.held:
+                raise NativeFailure("NOT_HELD", "No matching press for this window")
+            service.release(record)
+            return {"dispatched": True}
+        if params["direction"] != "down":
+            raise NativeFailure("INVALID_ARGUMENT", "Expected down or up")
     target = window(service, params, selected)
     if method in {"typeText", "paste"}:
         return edit(service, target, params)
@@ -162,10 +206,28 @@ def handle(service, method, params):
         raise NativeFailure(
             "INPUT_INTERRUPTED", "System input disabled during approval"
         )
+    if primitive:
+        if key:
+            driver.key_down(record["key"])
+        else:
+            if driver.last_point is None:
+                raise NativeFailure(
+                    "POINTER_REQUIRED", "Move to a point in the selected window first"
+                )
+            driver.move(*driver.last_point)
+            driver.down(record["button"])
+        service.hold(record)
+        return {"dispatched": True}
     if method == "pressKey":
         driver.key(keyboard.chord(params["key"], params.get("modifiers")))
         return {"dispatched": True}
     if method == "drag":
+        if not (
+            0 <= params["toX"] < target.width and 0 <= params["toY"] < target.height
+        ):
+            raise NativeFailure(
+                "OUT_OF_BOUNDS", "Drag destination outside selected window"
+            )
         x, y = params["fromX"], params["fromY"]
     else:
         _, x, y, _ = point(service, params, selected)
@@ -177,6 +239,7 @@ def handle(service, method, params):
             "systemPointerMoved": True,
         }
     button = params.get("mouseButton", "left")
+    previous = set(driver.held)
     try:
         for key in params.get("modifiers", []):
             driver.key_down(key)
@@ -194,6 +257,6 @@ def handle(service, method, params):
                 )
                 time.sleep(params.get("durationMs", 400) / steps / 1000)
     finally:
-        for kind, code in list(driver.held):
+        for kind, code in driver.held - previous:
             driver.event(kind, code, False)
     return {"dispatched": True}

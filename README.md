@@ -36,7 +36,7 @@ Run `python test.py --dsh` to use an existing signed-in DSH account. This makes 
 
 ## Optional direct API test
 
-Run `python test.py --live` in an interactive terminal. Enter a temporary API key at the hidden prompt. This makes one billable Chat Completions request to api.deepseek.com with the fixture tree, a Cobalt selection request and DSH's cua_run_code tool schema. It prints returned content, tool calls and usage. This is a controlled probe using the DSH runtime, not a capture of the DSH Web system prompt or its Messages transport. Only the expected element ID is accepted. Model-generated JavaScript is never evaluated. No desktop screenshots or API key files are created. The test runs without relying on your normal DSH login.
+Run `python test.py --live` in an interactive terminal. Enter a temporary API key at the hidden prompt. This makes one billable Chat Completions request to api.deepseek.com with the fixture button labels and IDs, a Cobalt selection request and DSH's cua_run_code tool schema. It prints returned content, tool calls and usage. This is a controlled probe using the DSH runtime, not a capture of the DSH Web system prompt or its Messages transport. Only the expected element ID is accepted. Model-generated JavaScript is never evaluated. No desktop screenshots or API key files are created. The test runs without relying on your normal DSH login.
 
 ## Scope
 
@@ -56,7 +56,17 @@ DSH 0.3.0-rc.2's permission UI accepts only macOS and Windows status records. Th
 
 The [official macOS](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/computer-use/cua-macos) and [Windows](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/computer-use/cua-windows) providers are the integration references. The wrapper uses installed DSH modules. See `index.mjs` for registration, `lib/channel.mjs` for transport and `helper/cua_linux/` for Linux operations. DSH internals may change across versions.
 
-Verified locally on GNOME 51 with DSH Web loopback startup, GTK element invocation, field replacement, coordinate clicks, repeated XWayland capture and synthetic PipeWire crop and color tests. Native GNOME window capture passed in the live Remote Desktop fixture. A standalone ScreenCast test returned a mismatched window. Pointer motion reached GTK, but the latest coordinate correction, raw clicks and key delivery still need live verification. Application launch, scrolling and the direct API key path remain unverified.
+Version 0.1.1 implements the same 25 method names as the Windows and macOS provider manifests checked against DSH 0.3.0-rc.2. Linux has different permission and input behavior. The following checks describe the tested scope on GNOME 51.
+
+| Path | Evidence and limits |
+| --- | --- |
+| DSH cua-mcp with a GTK fixture | Passed on Wayland and XWayland for tree inspection, invocation, element and relative clicks, field replacement, caret placement, focused typing and plain-text paste. The entry starts focused. Some apps reject AT-SPI focus changes. |
+| Screenshot coordinates | XWayland returned two captures and the pixel click changed the expected button. GNOME Remote Desktop returned a validated PipeWire window capture. A separate ScreenCast test had a window mismatch. |
+| Direct GNOME Remote Desktop input | The GTK fixture confirmed pointer location, click and focus, and the letter a on a 2× window. This exercises the native helper independently of DSH Web. |
+| Held inputs | Automated tests with a simulated portal cover paired key and mouse events, target matching, preserving existing presses and cleanup. Live multi-step gestures remain unverified. |
+| Remaining gaps | Discovery requires an AT-SPI window. There is no general background input route, HTML paste or incremental UI diff. Application launch, scrolling, live dragging and autonomous DSH Web operation need broader testing. |
+
+With explicit system input approval, use `win.mouseMove(point, {useSystemInput:true})` before `win.toggleMouse("left","down",{useSystemInput:true})`. Pair every down with an up on the same window. Use the same pattern with `win.sendKeyEvent("shift","down",{useSystemInput:true})`. Use a JavaScript `finally` block to release inputs. A successful program can leave inputs held across calls. The helper supports DSH cleanup, including failure and cancellation, and releases inputs when input is disabled. Prefer complete clicks and keystrokes where possible.
 
 ## Live GNOME input test
 
@@ -65,6 +75,6 @@ Run `python -B test_wayland.py --live-input` in this folder. This calls the same
 1. Pick the blue **DSH Wayland input test** window. Cancel if only a monitor is available.
 2. Enable **Allow Remote Interaction** and click **Share**. Leave persistent access off.
 3. Leave the test window focused and keep your hands off the mouse and keyboard for five seconds.
-4. Look for `PASS Wayland pointer, click and keyboard` in the terminal. The fixture reports pointer coordinates, a click release and the field changing to a single lowercase a. The test closes on success or failure. To abort, stop sharing in GNOME.
+4. Look for `PASS Wayland pointer, click and keyboard` in the terminal. The fixture reports pointer coordinates, a button press, field focus and the field changing to a single lowercase a. The test closes on success or failure. To abort, stop sharing in GNOME.
 
 A device mask of 0 means screen sharing was allowed without input. A missing hover means the test stopped before the click. The driver checks the window dimensions and the fixture checks the blue background before moving the pointer.

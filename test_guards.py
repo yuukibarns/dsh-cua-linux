@@ -90,8 +90,9 @@ class Guards(unittest.TestCase):
         s.backend.share.assert_not_called()
 
     def test_raw_events(self):
-        from cua_linux.portal import Xdp
         from unittest.mock import call
+
+        from cua_linux.portal import Xdp
 
         p = Portal()
         p.session = Mock()
@@ -134,12 +135,95 @@ class Guards(unittest.TestCase):
             p.move(0, 0)
         p.session.pointer_position.assert_called_once()
 
+    def input_fixture(self):
+        p = Portal()
+        p.session = Mock()
+        p.target = "w"
+        p.node = 3
+        p.control = True
+        p.focus = lambda: True
+        p.extent = (400, 240)
+        p.mapping = (0, 0, 800, 480, 800, 480)
+        backend = Mock()
+        backend.pid = 0
+        backend.share.return_value = backend.input.return_value = p
+        svc = Service(backend, False)
+        svc.handles["app"] = Mock()
+        svc.window = Mock(return_value=Window("w", "id", "demo", 12, 0, 0, 400, 240))
+        return svc, p, dict(appHandle="app", windowId="w", useSystemInput=True)
+
+    def test_hold_lifecycle(self):
+        svc, p, args = self.input_fixture()
+        svc.dispatch("sendKeyEvent", dict(args, key="shift", direction="down"))
+        svc.dispatch("click", dict(args, x=20, y=10))
+        self.assertEqual(len(p.held), 1)
+        svc.dispatch("toggleMouse", dict(args, mouseButton="left", direction="down"))
+        records = svc.dispatch("getHeldInputs", {})
+        self.assertEqual([r["kind"] for r in records], ["key", "mouse"])
+        self.assertTrue(all(r["mode"] == "system" for r in records))
+        p.focus = lambda: False
+        svc.dispatch(
+            "toggleMouse",
+            dict(args, mouseButton="left", direction="up", useSystemInput=False),
+        )
+        self.assertEqual(svc.dispatch("releaseHeldInputs", {}), records[:1])
+        self.assertFalse(p.held)
+
+    def test_release_scope(self):
+        svc, p, args = self.input_fixture()
+        with self.assertRaisesRegex(NativeFailure, "Move to a point"):
+            svc.dispatch(
+                "toggleMouse", dict(args, mouseButton="left", direction="down")
+            )
+        svc.dispatch("sendKeyEvent", dict(args, key="a", direction="down"))
+        with self.assertRaisesRegex(NativeFailure, "No matching"):
+            svc.dispatch(
+                "sendKeyEvent", dict(args, key="a", direction="up", windowId="other")
+            )
+        with self.assertRaisesRegex(NativeFailure, "already pressed"):
+            svc.dispatch("sendKeyEvent", dict(args, key="a", direction="down"))
+        svc.dispatch("sendKeyEvent", dict(args, key="a", direction="up"))
+        self.assertFalse(p.held)
+        self.assertFalse(svc.held)
+
+    def test_disable_while_held(self):
+        from cua_linux.protocol import Server
+
+        svc, p, args = self.input_fixture()
+        svc.dispatch("sendKeyEvent", dict(args, key="shift", direction="down"))
+        Server(svc).set_input_blocked(True)
+        self.assertFalse(svc.held)
+        self.assertFalse(p.held)
+
+    def test_cancellation_releases_input(self):
+        import threading
+
+        from cua_linux.protocol import Server
+
+        svc, p, args = self.input_fixture()
+        svc.dispatch("sendKeyEvent", dict(args, key="shift", direction="down"))
+        server = Server(svc)
+        server.emit = Mock()
+        server.active_id = "cancel-me"
+        server.active_cancel = threading.Event()
+        server.cancel("cancel-me")
+        server.finish("cancel-me", {"result": {}})
+        self.assertFalse(p.held)
+        self.assertFalse(svc.held)
+
+    def test_invalid_drag_never_presses(self):
+        svc, p, args = self.input_fixture()
+        with self.assertRaisesRegex(NativeFailure, "destination"):
+            svc.dispatch("drag", dict(args, fromX=2, fromY=3, toX=400, toY=5))
+        p.session.pointer_button.assert_not_called()
+
     def test_drag_releases_on_error(self):
         s = Mock()
         s.input_blocked = False
         s.window.return_value = Window("a", "id", "demo", 12, 0, 0, 100, 100)
         drv = s.backend.share.return_value
-        drv.held = {("mouse", 272)}
+        drv.held = set()
+        drv.down.side_effect = lambda button: drv.held.add(("mouse", 272))
         drv.move.side_effect = [None, NativeFailure("INPUT_INTERRUPTED", "lost focus")]
         with self.assertRaisesRegex(NativeFailure, "lost focus"):
             ops_input.handle(

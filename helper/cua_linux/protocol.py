@@ -77,11 +77,12 @@ class Server:
         release = False
         with self.state_lock:
             if self.active_id == request_id:
+                release = "error" in message or self.active_cancel.is_set()
                 self.active_id = None
                 self.active_cancel = None
                 if self.release_after_operation:
                     self.release_after_operation = False
-                    release = self.service.input_blocked
+                    release |= self.service.input_blocked
         if release:
             self.release_held()
         self.emit(message)

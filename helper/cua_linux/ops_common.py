@@ -31,6 +31,13 @@ def point(service, params, selected):
             raise NativeFailure(
                 "WINDOW_NOT_FOUND", "The element has no window to target"
             )
+        if (
+            target.id != element.window_id
+            or element.node.get_process_id() != target.pid
+        ):
+            raise NativeFailure(
+                "STALE_SNAPSHOT", "Element belongs to another window or process"
+            )
         center = service.accessibility.element_center(element)
         if center is None:
             raise NativeFailure(

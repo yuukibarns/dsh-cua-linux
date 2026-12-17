@@ -50,7 +50,7 @@ export async function apply(ctx, config) {
       linuxGuidance(COMMON_GUIDANCE, PLATFORM_INPUT_NOTES, systemInput),
     capabilities: CAPABILITIES,
     acceptsPidSelector: true,
-    heldInputState: false,
+    heldInputState: true,
     permissionParameters: (_method, permission) => ({ permission }),
   })
 

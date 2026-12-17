@@ -15,7 +15,7 @@ TITLE = "DSH Wayland input test"
 
 def fixture():
     gi.require_version("Gtk", "4.0")
-    from gi.repository import Gtk, GLib, Gdk
+    from gi.repository import Gdk, GLib, Gtk
 
     GLib.set_prgname("dsh-wayland-test")
     loop = GLib.MainLoop()
@@ -54,7 +54,23 @@ def fixture():
     win.add_controller(motion)
     click = Gtk.GestureClick()
     click.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-    click.connect("released", lambda *_: print("clicked", flush=True))
+
+    # GtkText can claim the gesture, cancelling the parent's released signal.
+    # Observe the initial button event and confirm focus before sending a key.
+    def pressed(*_):
+        def verify_focus():
+            focus = win.get_focus()
+            print(
+                "clicked"
+                if focus and (focus == entry or focus.is_ancestor(entry))
+                else "no-focus",
+                flush=True,
+            )
+            return False
+
+        GLib.timeout_add(100, verify_focus)
+
+    click.connect("pressed", pressed)
     entry.add_controller(click)
     entry.connect(
         "changed",
@@ -170,7 +186,7 @@ def test():
             time.sleep(0.15)
             if b"outside" in (app.stdout.read() or b""):
                 raise RuntimeError("Pointer left field")
-            send("click")
+            send("click", holdMs=55)
             expect(b"clicked")
             send("pressKey", key="a")
             expect(b"typed")

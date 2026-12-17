@@ -95,7 +95,12 @@ class GnomeBackend(Backend):
 
             self.portal = Portal()
         p = self.portal
-        before = (p.target, p.control)
+        if p.held and (p.target != win.id or p.extent != (win.width, win.height)):
+            raise NativeFailure(
+                "INPUT_HELD",
+                "Release held inputs before changing windows or window size",
+            )
+        before = (p.target, p.control, getattr(p, "extent", None))
         p.connect(win, control, self.cancelled)
         p.extent = (win.width, win.height)
         node = self.root(win)
@@ -108,8 +113,13 @@ class GnomeBackend(Backend):
 
         p.focus = focused
         if control:
-            if before != (p.target, p.control):
-                p.frame(win)
+            if before != (p.target, p.control, p.extent):
+                p.last_point = None
+                try:
+                    p.frame(win)
+                except Exception:
+                    p.close()
+                    raise
             p.check()
         return p
 

@@ -97,6 +97,7 @@ class Portal:
         self.control = False
         self.cancel = None
         self.held = set()
+        self.last_point = None
         self.focus = None
         self.meta = {}
         self.allowed = lambda: True
@@ -122,6 +123,7 @@ class Portal:
                 pass
         self.fd = self.pipeline = self.target = self.session = None
         self.held.clear()
+        self.last_point = None
         self.control = False
 
     def _closed(self, session):
@@ -256,10 +258,13 @@ class Portal:
             raise NativeFailure("OUT_OF_BOUNDS", "Window coordinates required")
         ox, oy, cw, ch, _, _ = self.mapping
         self.session.pointer_position(self.node, x + ox * w / cw, y + oy * h / ch)
+        self.last_point = (x, y)
 
     def event(self, kind, code, down):
         if down:
             self.check()
+            if (kind, code) in self.held:
+                raise NativeFailure("ALREADY_HELD", "Input is already pressed")
         if kind == "key":
             self.session.keyboard_key(
                 True, code, Xdp.KeyState.PRESSED if down else Xdp.KeyState.RELEASED
@@ -280,7 +285,10 @@ class Portal:
         for _ in range(count):
             self.down(button)
             try:
-                time.sleep(hold_ms / 1000)
+                deadline = time.monotonic() + hold_ms / 1000
+                while (left := deadline - time.monotonic()) > 0:
+                    self.check()
+                    time.sleep(min(left, 0.03))
             finally:
                 self.up(button)
 

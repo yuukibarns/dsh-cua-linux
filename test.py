@@ -96,6 +96,24 @@ def test(key=None):
                     f'const demo = await cua.getApp("{app.pid}"); inspect(await demo.getAccessibilityTree())'
                 )
                 eid = re.search(r"\[(e\d+)\][^\n]*?Cobalt", tree).group(1)
+                # Only fixture labels go to a model. Never send text typed
+                # into the temporary entry, even if it received focus.
+                if key or "--dsh" in sys.argv:
+                    buttons = re.findall(
+                        r'AXButton \[(e\d+)\][^\n]*?"(Amber|Cobalt|Mint)"', tree
+                    )
+                    if (
+                        len(buttons) != 3
+                        or "DSH local test" not in tree
+                        or "dsh-gnome-test" not in tree
+                    ):
+                        raise ValueError("Unexpected fixture")
+                    tree = (
+                        'AXApplication "dsh-gnome-test"\n  AXWindow "DSH local test"\n'
+                        + "\n".join(
+                            f'    AXButton [{bid}] "{label}"' for bid, label in buttons
+                        )
+                    )
                 if "--dsh" in sys.argv:
                     if "DSH local test" not in tree or "dsh-gnome-test" not in tree:
                         raise ValueError("Not the isolated test app")
@@ -156,7 +174,30 @@ def test(key=None):
                 assert "DSH verified" in code(
                     "inspect(await win.getAccessibilityTree())"
                 )
+                data = code("inspect(await win.getAccessibilityTree())")
+                if not re.search(r"AXText(?:Field|Area).*?focused", data):
+                    print(
+                        "Focus the DSH local test field for the text insertion test.",
+                        flush=True,
+                    )
+                    for _ in range(12):
+                        time.sleep(0.4)
+                        data = code("inspect(await win.getAccessibilityTree())")
+                        if re.search(r"AXText(?:Field|Area).*?focused", data):
+                            break
+                entry = re.search(r"AXText(?:Field|Area) \[(e\d+)\]", data).group(1)
+                code(f'inspect(await win.click("{entry}"))')
+                code(
+                    f'inspect(await win.selectText("{entry}", "verified", {{selectionType:"cursor_after"}}))'
+                )
+                code('inspect(await win.typeText(" OK"))')
+                code('inspect(await win.paste(" 123"))')
+                time.sleep(0.25)
                 tree = code("inspect(await win.getAccessibilityTree({details:true}))")
+                assert "DSH verified OK 123" in tree
+                assert "PRIMITIVES" in code(
+                    'if(typeof win.sendKeyEvent==="function" && typeof win.toggleMouse==="function") console.log("PRIMITIVES")'
+                )
 
                 def bounds(role):
                     return list(
@@ -185,6 +226,18 @@ def test(key=None):
                     )
                     assert "NEXT" in code(
                         'const second=await win.getScreenshot(); console.log("NEXT", second.width,second.height)'
+                    )
+                    tree = code(
+                        "inspect(await win.getAccessibilityTree({details:true}))"
+                    )
+                    _, _, width, height = bounds("AXWindow")
+                    x, y, w, h = bounds('AXButton .*?"Selected Amber"')
+                    code(
+                        f"inspect(await win.click([Math.floor(shot.width*{(x + w / 2) / width}),Math.floor(shot.height*{(y + h / 2) / height})]))"
+                    )
+                    time.sleep(0.25)
+                    assert "Selected Selected Amber" in code(
+                        "inspect(await win.getAccessibilityTree())"
                     )
                 print("PASS")
             finally:

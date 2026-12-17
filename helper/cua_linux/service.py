@@ -5,7 +5,6 @@ from . import ops_app, ops_input, ops_system, ops_window
 from .accessibility import Accessibility
 from .apps import AppSelection, Catalog
 from .errors import NativeFailure
-from .keyboard import keysym
 
 
 @dataclass
@@ -125,50 +124,30 @@ class Service:
     def hold(self, record: dict) -> None:
         self.held.append(record)
 
-    def unhold_key(self, app_handle: str, key: str) -> None:
-        for index, record in enumerate(self.held):
-            if (
-                record.get("kind") == "key"
-                and record.get("appHandle") == app_handle
-                and record.get("key") == key
-            ):
-                del self.held[index]
-                return
-
-    def unhold_mouse(self, app_handle: str, window_id: str, button: str) -> None:
-        for index, record in enumerate(self.held):
-            if (
-                record.get("kind") == "mouse"
-                and record.get("appHandle") == app_handle
-                and record.get("windowId") == window_id
-                and record.get("button") == button
-            ):
-                del self.held[index]
-                return
+    def release(self, record):
+        driver = self.backend.input()
+        if driver.target != record["windowId"]:
+            raise NativeFailure("INPUT_INTERRUPTED", "Input session has changed")
+        if record["kind"] == "key":
+            driver.key_up(record["key"])
+        else:
+            driver.up(record["button"])
+        self.held.remove(record)
 
     def release_inputs(self) -> list[dict]:
-        if not self.held:
-            return []
-        driver = self.backend.input()
         released = []
         errors = []
-        remaining = []
-        for record in self.held:
+        for record in reversed(self.held_records()):
             try:
-                if record.get("kind") == "key":
-                    driver.key_up(keysym(record["key"]))
-                elif record.get("kind") == "mouse":
-                    driver.up(record["button"])
-                released.append(dict(record))
+                self.release(record)
+                released.append(record)
             except Exception as error:
-                remaining.append(record)
-                errors.append(
-                    f"{record.get('kind')} {record.get('key') or record.get('button')}: {error}"
-                )
-        self.held = remaining
+                errors.append(str(error))
         if errors:
+            self.backend.close()
+            self.held.clear()
             raise NativeFailure(
-                "INPUT_CLEANUP_FAILED", "Could not release: " + "; ".join(errors)
+                "INPUT_CLEANUP_FAILED", "Session closed: " + ", ".join(errors)
             )
         return released
 
