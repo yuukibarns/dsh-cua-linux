@@ -1,0 +1,12 @@
+- insert:
+    - id: cua-linux
+      name: !!js process.env.DSH_GNOME_ENTRY
+      config:
+        blockSystemInput: true
+        agentPreset: ptc
+        screenshotTimeoutMs: 110000
+        timeoutMs: 110000
+        requireSystemInputApproval: true
+        screenshotTarget:
+          longEdge: 2048
+          maxBytes: 2097152

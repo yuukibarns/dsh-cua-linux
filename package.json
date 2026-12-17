@@ -1,0 +1,52 @@
+{
+  "name": "@yuukibarns/dsh-cua-linux",
+  "scripts": {
+    "test": "python -B test_guards.py",
+    "doctor": "python doctor.py"
+  },
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "main": "index.mjs",
+  "engines": {
+    "dsh": "0.3.0-rc.2"
+  },
+  "description": "GNOME Wayland computer use for DeepSeek Harness via AT-SPI and PipeWire",
+  "exports": {
+    ".": "./index.mjs",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "index.mjs",
+    "capabilities.json",
+    "lib",
+    "locale",
+    "helper",
+    "cordis.patch.yml",
+    "LICENSE",
+    "README.md",
+    "test_guards.py",
+    "test_wayland.py",
+    "doctor.py",
+    "run",
+    "fixture.py",
+    "test.py",
+    "probe.py",
+    "account.yml",
+    "web.yml",
+    "cua-mcp.yml"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml",
+      "platforms": [
+        "linux"
+      ]
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yuukibarns/dsh-cua-linux.git"
+  }
+}

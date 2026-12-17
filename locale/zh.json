@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Linux 电脑操作",
+    "description": "通过 AT-SPI 操作 GNOME 应用。截图时需通过桌面门户共享单个窗口。默认禁用系统输入。"
+  }
+}

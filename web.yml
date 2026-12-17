@@ -1,0 +1,21 @@
+# Enable the shared Computer Use UI and replace its platform group with the
+# Linux provider. This bundle is intended for Linux profiles.
+- id: ui-cua
+  disabled: false
+  config:
+    enabled: true
+    blockSystemInput: true
+- id: cua-runtime
+  config:
+    - id: cua-provider-registry
+      name: '@deepseek-ai/dsh-computer-use'
+      inject: [cuaEnabled]
+    - id: cua-linux
+      name: !!js process.env.DSH_GNOME_ENTRY
+      inject: [cuaEnabled]
+      config:
+        agentPreset: ptc
+        screenshotTimeoutMs: 110000
+        timeoutMs: 110000
+        requireSystemInputApproval: true
+        offerSkill: true

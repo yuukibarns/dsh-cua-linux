@@ -1,0 +1,9 @@
+{
+  "platform":"linux",
+  "appLevelAccessibility":true,
+  "keyboard":["window"],
+  "browser":false,
+  "systemInput":true,
+  "coordinateSpace":"screenshot-pixels",
+  "methods":["findApps","getActionSchema","getApp","getCapabilities","getState","invoke","listActions","listApps","listWindows","performAction","selectText","setValue","activate","show","launchApp","screenshot","click","mouseMove","pressKey","typeText","paste","drag","scroll"]
+}
