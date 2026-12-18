@@ -241,7 +241,7 @@ class Portal:
             ch,
             cw * 3,
         )
-        return bytes(pix.save_to_bufferv("png", [], [])[1]), cw, ch
+        return bytes(pix.save_to_bufferv("png", ["compression"], ["1"])[1]), cw, ch
 
     def check(self):
         fail_if(self.cancel)

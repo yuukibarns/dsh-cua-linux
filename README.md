@@ -52,6 +52,8 @@ Discovery alone captures no pixels. Screenshots still require a window grant by 
 
 ## Capture tests
 
+Wayland screenshots use lossless PNG compression level 1 to reduce encoding latency. This can increase attachment sizes.
+
 - Run `python test.py --portal` and choose **DSH local test** with the three buttons in GNOME's window picker. Two screenshot requests reuse the PipeWire session. The helper reads the latest available sample and crops to the visible rectangle. No video is sent continuously to a model. GNOME must supply a single window. Size checks reject obvious mismatches but cannot authenticate a same-sized window. Stop sharing from GNOME or exit the session when done.
 - Run `python test.py --x11` to verify two screenshots of an XWayland fixture. For real X11 apps only, set `CUA_X11_CAPTURE=1` when launching the wrapper. This bypasses the Wayland picker and requires a unique visible X11 PID and title match.
 - Raw pointer and keyboard input is experimental. Both profiles block it by default. The Web path requires enabling system input, an explicit `useSystemInput` request, DSH approval and a RemoteDesktop portal grant. This grant can affect the whole session. The helper checks focus but cannot guarantee isolation. Leave it blocked for normal testing.
@@ -62,7 +64,7 @@ DSH 0.3.0-rc.2's permission UI accepts only macOS and Windows status records. Th
 
 The [official macOS](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/computer-use/cua-macos) and [Windows](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/computer-use/cua-windows) providers are the integration references. The wrapper uses installed DSH modules. See `index.mjs` for registration, `lib/channel.mjs` for transport and `helper/cua_linux/` for Linux operations. DSH internals may change across versions.
 
-Version 0.1.2 implements the same 25 method names as the Windows and macOS provider manifests checked against DSH 0.3.0-rc.2. Linux has different permission and input behavior. The following checks describe the tested scope on GNOME 51.
+Version 0.1.3 implements the same 25 method names as the Windows and macOS provider manifests checked against DSH 0.3.0-rc.2. Linux has different permission and input behavior. The following checks describe the tested scope on GNOME 51.
 
 | Path | Evidence and limits |
 | --- | --- |
